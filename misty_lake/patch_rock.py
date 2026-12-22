@@ -1,4 +1,5 @@
-"""Re-render one region with depth absorption on the submerged parts of rocks (undenoised EXR + denoising data).
+"""Re-render one region with corrected submerged rock (undenoised EXR + denoising data):
+almost no specular below the waterline (rock and water have similar IOR) and the lakebed's depth absorption.
 args: out.exr samples x y w h   (pixels in the 3840x2160 frame, origin top-left)"""
 import bpy, sys, time
 o, spp, x, y, w, h = sys.argv[sys.argv.index('--') + 1:][:6]; x, y, w, h = map(int, (x, y, w, h))
@@ -10,11 +11,16 @@ for m in bpy.data.materials:
         g = N('ShaderNodeNewGeometry'); sp = N('ShaderNodeSeparateXYZ'); t.links.new(g.outputs['Position'], sp.inputs[0])
         mn = N('ShaderNodeMath', operation='MINIMUM'); mn.inputs[1].default_value = 0; t.links.new(sp.outputs[2], mn.inputs[0])
         cc = N('ShaderNodeCombineColor')
-        for i, k in enumerate((8.0, 5.5, 5.5)):
+        for i, k in enumerate((2.6, 1.35, 1.5)):
             a = N('ShaderNodeMath', operation='MULTIPLY'); a.inputs[1].default_value = k; e = N('ShaderNodeMath', operation='EXPONENT')
             t.links.new(mn.outputs[0], a.inputs[0]); t.links.new(a.outputs[0], e.inputs[0]); t.links.new(e.outputs[0], cc.inputs[i])
         mx = N('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs['Factor'].default_value = 1
         t.links.new(src, mx.inputs[6]); t.links.new(cc.outputs[0], mx.inputs[7]); t.links.new(mx.outputs[2], s)
+        sl = p.inputs['Specular IOR Level']; mr = N('ShaderNodeMapRange')   # 1 above water, 0.05 from 1 cm below
+        for i, v in enumerate((-.01, 0., .05, 1.)): mr.inputs[i + 1].default_value = v
+        t.links.new(sp.outputs[2], mr.inputs[0]); q = N('ShaderNodeMath', operation='MULTIPLY'); q.inputs[0].default_value = sl.default_value
+        if sl.links: t.links.new(sl.links[0].from_socket, q.inputs[0])
+        t.links.new(mr.outputs[0], q.inputs[1]); t.links.new(q.outputs[0], sl)
 s = bpy.context.scene; r = s.render; c = s.cycles
 r.resolution_x, r.resolution_y, r.resolution_percentage = 3840, 2160, 100
 r.use_border = r.use_crop_to_border = True
