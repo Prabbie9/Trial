@@ -158,6 +158,11 @@ for m in bpy.data.materials:
             w=nn.m('SUBTRACT',1.,nn.ss(.05,.12,nn.m('ADD',zz,nn.m('MULTIPLY',nn.noise(P2,3.,3.),.06))))
             nn.set(s,nn.mix(nn.m('MULTIPLY',w,.65),nn('ShaderNodeHueSaturation',None,.7,.8,1.,src),(0,0,0,1)))
             ro=nn('ShaderNodeMapRange',w,0.,1.,.8,.25); nn.set(p.inputs['Roughness'],ro)
+            # below the waterline: the lakebed's depth absorption, and almost no specular (rock and water have similar IOR)
+            dz=nn.m('MINIMUM',zz,0.); src=s.links[0].from_socket
+            nn.set(s,nn.mix(1.,src,nn('ShaderNodeCombineColor',*[nn.m('EXPONENT',nn.m('MULTIPLY',dz,k)) for k in(2.6,1.35,1.5)]),'MULTIPLY'))
+            sl=p.inputs['Specular IOR Level']; sv=sl.links[0].from_socket if sl.links else sl.default_value
+            nn.set(sl,nn.m('MULTIPLY',nn('ShaderNodeMapRange',zz,-.01,0.,.05,1.),sv))
 # ---------- instancing
 def scatter(name,co,scale,rot,idx,coll):
     me=bpy.data.meshes.new(name); me.vertices.add(len(co)); me.vertices.foreach_set('co',np.asarray(co,np.float32).ravel())

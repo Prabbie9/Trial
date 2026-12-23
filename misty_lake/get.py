@@ -8,7 +8,7 @@ for a in sys.argv[3:]:
     base=os.path.realpath(f'{root}/{a}'); jobs=[(x['url'],f'{base}/{a}.blend',x['md5'])]
     for p,i in x.get('include',{}).items(): jobs.append((i['url'],f'{base}/{p}',i['md5']))
     def dl(j):
-        u,p,m=j; assert os.path.realpath(p).startswith(base+'/')
+        u,p,m=j; assert os.path.realpath(p).startswith(base+os.sep)
         if os.path.exists(p): return
         os.makedirs(os.path.dirname(p),exist_ok=True)
         b=op(u).read(); assert hashlib.md5(b).hexdigest()==m; open(p,'wb').write(b)
